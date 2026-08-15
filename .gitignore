@@ -1,0 +1,23 @@
+# Virtual Environment
+venv/
+ENV/
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# Model Checkpoints & Outputs
+*.pt
+*.onnx
+*.engine
+runs/
+
+# Media Files (Keep git lightweight)
+*.mp4
+*.avi
+*.mov
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store

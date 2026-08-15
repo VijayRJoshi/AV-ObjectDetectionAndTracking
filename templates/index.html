@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Object Detection & Tracking</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 1400px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 40px;
+            font-size: 1.1em;
+        }
+
+        .upload-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 40px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 40px;
+            color: white;
+        }
+
+        .upload-section h2 {
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .upload-area {
+            border: 3px dashed rgba(255, 255, 255, 0.5);
+            border-radius: 8px;
+            padding: 40px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .upload-area:hover {
+            border-color: white;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .upload-area.drag-over {
+            border-color: white;
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .upload-area p {
+            font-size: 1.1em;
+            margin-bottom: 10px;
+        }
+
+        .upload-area input[type="file"] {
+            display: none;
+        }
+
+        .file-input-label {
+            display: inline-block;
+            background: white;
+            color: #667eea;
+            padding: 12px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .file-input-label:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .status-section {
+            display: none;
+            background: #f5f5f5;
+            padding: 30px;
+            border-radius: 8px;
+            margin-bottom: 40px;
+        }
+
+        .status-section.show {
+            display: block;
+        }
+
+        .progress-container {
+            margin-bottom: 20px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #ddd;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .status-text {
+            color: #333;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .videos-section {
+            display: none;
+            margin-top: 40px;
+        }
+
+        .videos-section.show {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        .video-container {
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .video-container h3 {
+            background: #333;
+            color: white;
+            padding: 15px;
+            margin: 0;
+            font-size: 1.1em;
+        }
+
+        video {
+            width: 100%;
+            height: auto;
+            display: block;
+            background: #000;
+        }
+
+        .controls {
+            padding: 15px;
+            background: #f5f5f5;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            font-size: 1em;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: scale(1);
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        @media (max-width: 1024px) {
+            .videos-section.show {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+        }
+
+        .file-name {
+            color: #667eea;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚗 YOLO Object Detection & Tracking</h1>
+        <p class="subtitle">Upload a video to detect and track vehicles in real-time</p>
+
+        <div class="error" id="error"></div>
+
+        <div class="upload-section">
+            <h2>Upload Your Video</h2>
+            <div class="upload-area" id="uploadArea">
+                <p>📹 Drag and drop your video here</p>
+                <p style="font-size: 0.95em; opacity: 0.9;">or click to select</p>
+                <label class="file-input-label">
+                    Choose File
+                    <input type="file" id="fileInput" accept="video/*" />
+                </label>
+                <div class="file-name" id="fileName"></div>
+            </div>
+        </div>
+
+        <div class="status-section" id="statusSection">
+            <div class="progress-container">
+                <div class="status-text">
+                    Status: <span id="statusText">Initializing...</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div style="text-align: right; color: #666; font-size: 0.9em; margin-top: 5px;">
+                    <span id="progressPercentage">0%</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="videos-section" id="videosSection">
+            <div class="video-container">
+                <h3>Input Video</h3>
+                <video id="inputVideo" controls>
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+
+            <div class="video-container">
+                <h3>Output Video (Tracked)</h3>
+                <video id="outputVideo" controls>
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-top: 40px;">
+            <button id="resetBtn" style="display: none;" onclick="resetForm()">Process Another Video</button>
+        </div>
+    </div>
+
+    <script>
+        let currentFiles = { input: '', output: '' };
+        let uploadedFile = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const errorDiv = document.getElementById('error');
+        const statusSection = document.getElementById('statusSection');
+        const videosSection = document.getElementById('videosSection');
+        const statusText = document.getElementById('statusText');
+        const progressFill = document.getElementById('progressFill');
+        const progressPercentage = document.getElementById('progressPercentage');
+        const resetBtn = document.getElementById('resetBtn');
+        const inputVideo = document.getElementById('inputVideo');
+        const outputVideo = document.getElementById('outputVideo');
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('drag-over');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('drag-over');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('drag-over');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        function handleFiles(files) {
+            if (files.length === 0) return;
+            
+            const file = files[0];
+            uploadedFile = file;
+            fileName.textContent = `Selected: ${file.name}`;
+            
+            uploadFile(file);
+        }
+
+        function uploadFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            errorDiv.classList.remove('show');
+            statusSection.classList.add('show');
+            statusText.textContent = 'Uploading...';
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showError(data.error);
+                    statusSection.classList.remove('show');
+                } else {
+                    currentFiles.input = data.input_file;
+                    currentFiles.output = data.output_file;
+                    statusText.textContent = 'Processing...';
+                    monitorProgress();
+                    loadVideos();
+                }
+            })
+            .catch(error => {
+                showError('Upload failed: ' + error.message);
+                statusSection.classList.remove('show');
+            });
+        }
+
+        function monitorProgress() {
+            const interval = setInterval(() => {
+                fetch('/status')
+                    .then(response => response.json())
+                    .then(data => {
+                        progressFill.style.width = data.progress + '%';
+                        progressPercentage.textContent = data.progress + '%';
+                        statusText.textContent = data.status.charAt(0).toUpperCase() + data.status.slice(1);
+
+                        if (data.status === 'completed') {
+                            clearInterval(interval);
+                            statusText.textContent = '✓ Processing Complete!';
+                            setTimeout(() => {
+                                videosSection.classList.add('show');
+                                resetBtn.style.display = 'inline-block';
+                            }, 1000);
+                        } else if (data.status === 'error') {
+                            clearInterval(interval);
+                            showError('Processing error: ' + (data.error || 'Unknown error'));
+                            statusSection.classList.remove('show');
+                        }
+                    });
+            }, 500);
+        }
+
+        function loadVideos() {
+            setTimeout(() => {
+                const inputUrl = `/video/${currentFiles.input}`;
+                const outputUrl = `/video/${currentFiles.output}`;
+                
+                console.log('Loading input video:', inputUrl);
+                console.log('Loading output video:', outputUrl);
+                console.log('Current files:', currentFiles);
+                
+                inputVideo.src = inputUrl;
+                outputVideo.src = outputUrl;
+                
+                // Force reload
+                inputVideo.load();
+                outputVideo.load();
+                
+                inputVideo.addEventListener('loadedmetadata', () => {
+                    console.log('✓ Input video loaded - Duration:', inputVideo.duration, 's');
+                });
+                
+                outputVideo.addEventListener('loadedmetadata', () => {
+                    console.log('✓ Output video loaded - Duration:', outputVideo.duration, 's');
+                });
+                
+                // Handle errors with details
+                inputVideo.addEventListener('error', (e) => {
+                    console.error('✗ Input video error:', inputVideo.error);
+                    if (inputVideo.error) {
+                        console.error('Error code:', inputVideo.error.code, 'message:', inputVideo.error.message);
+                    }
+                });
+                
+                outputVideo.addEventListener('error', (e) => {
+                    console.error('✗ Output video error:', outputVideo.error);
+                    if (outputVideo.error) {
+                        console.error('Error code:', outputVideo.error.code, 'message:', outputVideo.error.message);
+                    }
+                });
+                
+                // Log when videos can play
+                inputVideo.addEventListener('canplay', () => {
+                    console.log('✓ Input video ready to play');
+                });
+                
+                outputVideo.addEventListener('canplay', () => {
+                    console.log('✓ Output video ready to play');
+                });
+            }, 1000);
+        }
+        
+        function setupControls() {
+            console.log('Setup complete');
+        }
+
+        function resetForm() {
+            fileInput.value = '';
+            fileName.textContent = '';
+            errorDiv.classList.remove('show');
+            statusSection.classList.remove('show');
+            videosSection.classList.remove('show');
+            resetBtn.style.display = 'none';
+            progressFill.style.width = '0%';
+            progressPercentage.textContent = '0%';
+            inputVideo.src = '';
+            outputVideo.src = '';
+        }
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.classList.add('show');
+        }
+    </script>
+</body>
+</html>

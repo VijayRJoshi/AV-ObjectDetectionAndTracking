@@ -367,7 +367,6 @@
                     currentFiles.output = data.output_file;
                     statusText.textContent = 'Processing...';
                     monitorProgress();
-                    loadVideos();
                 }
             })
             .catch(error => {
@@ -388,6 +387,7 @@
                         if (data.status === 'completed') {
                             clearInterval(interval);
                             statusText.textContent = '✓ Processing Complete!';
+                            loadVideos();
                             setTimeout(() => {
                                 videosSection.classList.add('show');
                                 resetBtn.style.display = 'inline-block';
@@ -403,8 +403,9 @@
 
         function loadVideos() {
             setTimeout(() => {
-                const inputUrl = `/video/${currentFiles.input}`;
-                const outputUrl = `/video/${currentFiles.output}`;
+                const cacheBust = Date.now();
+                const inputUrl = `/video/${currentFiles.input}?t=${cacheBust}`;
+                const outputUrl = `/video/${currentFiles.output}?t=${cacheBust}`;
                 
                 console.log('Loading input video:', inputUrl);
                 console.log('Loading output video:', outputUrl);

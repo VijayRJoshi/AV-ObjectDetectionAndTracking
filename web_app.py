@@ -6,9 +6,11 @@ import supervision as sv
 from ultralytics import YOLO
 from pathlib import Path
 import threading
-from werkzeug.utils import secure_filename
+import tempfile
+import shutil
 import subprocess
-import json
+import imageio_ffmpeg
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'uploads'
@@ -63,11 +65,9 @@ def process_video(input_path, output_path):
     global processing_status
     processing_status["status"] = "processing"
     processing_status["progress"] = 0
-    
-    writer = None
+    temp_frames_dir = None
     
     try:
-        # Step 1: Read and process frames with OpenCV
         print(f"Opening input video: {input_path}")
         cap = cv2.VideoCapture(input_path)
         
@@ -82,22 +82,11 @@ def process_video(input_path, output_path):
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         
         print(f"Input: {width}x{height} @ {fps}fps, {total_frames} frames")
-        
-        # Initialize VideoWriter with MP4V codec
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-        writer = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
-        
-        if not writer.isOpened():
-            # Fallback to MJPEG if mp4v doesn't work
-            print("MP4V codec not available, trying MJPEG...")
-            fourcc = cv2.VideoWriter_fourcc(*'MJPG')
-            writer = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
-            
-            if not writer.isOpened():
-                raise Exception("Cannot create video writer with available codecs")
-        
+
+        temp_frames_dir = tempfile.mkdtemp(prefix="tracked_frames_")
         frame_idx = 0
         print("Processing frames...")
+        
         while cap.isOpened():
             ret, frame = cap.read()
             if not ret:
@@ -105,29 +94,53 @@ def process_video(input_path, output_path):
             
             # Process frame
             annotated_frame = process_frame(frame, frame_idx)
-            
-            # Write frame
-            writer.write(annotated_frame)
+            frame_path = os.path.join(temp_frames_dir, f"frame_{frame_idx:06d}.png")
+            if not cv2.imwrite(frame_path, annotated_frame):
+                raise Exception(f"Failed to write frame: {frame_path}")
             
             frame_idx += 1
-            processing_status["progress"] = int((frame_idx / max(1, total_frames)) * 90)
+            processing_status["progress"] = int((frame_idx / max(1, total_frames)) * 70)
             
             if frame_idx % 30 == 0:
                 print(f"Processed {frame_idx}/{total_frames} frames")
         
         cap.release()
-        writer.release()
-        
         print(f"Total frames written: {frame_idx}")
+        
+        if frame_idx == 0:
+            raise Exception("No frames were processed!")
+
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        frame_pattern = os.path.join(temp_frames_dir, "frame_%06d.png")
+        ffmpeg_cmd = [
+            ffmpeg_exe,
+            "-y",
+            "-framerate", str(fps),
+            "-i", frame_pattern,
+            "-c:v", "libx264",
+            "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart",
+            "-preset", "veryfast",
+            output_path,
+        ]
+        print(f"Encoding with FFmpeg: {' '.join(ffmpeg_cmd)}")
+        result = subprocess.run(ffmpeg_cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise Exception(f"FFmpeg failed: {result.stderr.strip()}")
         
         # Verify output
         if os.path.exists(output_path):
             file_size = os.path.getsize(output_path)
             print(f"✓ Video file created: {output_path}")
             print(f"  Size: {file_size} bytes ({file_size / 1024 / 1024:.2f} MB)")
-            
-            if file_size < 10000:
-                raise Exception(f"Output file too small: {file_size} bytes")
+
+            probe = cv2.VideoCapture(output_path)
+            if not probe.isOpened():
+                raise Exception("Output file could not be opened for verification")
+            ok, _ = probe.read()
+            probe.release()
+            if not ok:
+                raise Exception("Output file could not be decoded for verification")
         else:
             raise Exception("Output file was not created!")
         
@@ -142,8 +155,8 @@ def process_video(input_path, output_path):
         processing_status["status"] = "error"
         processing_status["error"] = str(e)
     finally:
-        if writer:
-            writer.release()
+        if temp_frames_dir and os.path.exists(temp_frames_dir):
+            shutil.rmtree(temp_frames_dir, ignore_errors=True)
 
 
 @app.route('/')
